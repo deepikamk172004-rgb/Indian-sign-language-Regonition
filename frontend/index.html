@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hermes 3D Sign Studio — PeachWeb, Threlte, Theatre.js & Spline</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Styling -->
+  <link rel="stylesheet" href="/static/style.css">
+
+  <!-- MediaPipe Hands & Camera Utils -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+</head>
+<body>
+
+  <!-- 3D Viewports -->
+  <div id="threlte-viewport"></div>
+  <div id="spline-viewport"></div>
+
+  <!-- UI HUD Overlay Layer -->
+  <div class="ui-layer">
+    
+    <!-- Top Navigation Bar -->
+    <header class="top-nav interactive">
+      <div class="logo-group">
+        <span class="logo-icon">🤟</span>
+        <div>
+          <h1 class="logo-title">Hermes 3D Sign Studio</h1>
+        </div>
+        <span class="logo-tag">PeachWeb • Threlte 3D</span>
+      </div>
+
+      <!-- Mode Selector (Threlte vs Spline) -->
+      <div class="mode-pill-group">
+        <button class="mode-pill active" id="btn-mode-threlte">Threlte 3D Avatar</button>
+        <button class="mode-pill" id="btn-mode-spline">Spline 3D Scene</button>
+      </div>
+
+      <div class="nav-actions">
+        <!-- Target Regional Language Dropdown -->
+        <div class="lang-dropdown-wrapper">
+          <select id="target-language-select" class="lang-select">
+            <option value="Hindi" selected>🇮🇳 Hindi (हिन्दी)</option>
+            <option value="Tamil">🇮🇳 Tamil (தமிழ்)</option>
+            <option value="Telugu">🇮🇳 Telugu (తెలుగు)</option>
+            <option value="Kannada">🇮🇳 Kannada (ಕನ್ನಡ)</option>
+            <option value="Bengali">🇮🇳 Bengali (বাংলা)</option>
+            <option value="Marathi">🇮🇳 Marathi (मराठी)</option>
+            <option value="Gujarati">🇮🇳 Gujarati (ગુજરાતી)</option>
+            <option value="Malayalam">🇮🇳 Malayalam (മലയാളം)</option>
+          </select>
+        </div>
+
+        <button class="btn-workspace" id="btn-open-learning" type="button" aria-haspopup="dialog">
+          🎓 Learning Lab
+        </button>
+
+        <!-- Dictionary Drawer Toggle -->
+        <button class="btn-icon" id="btn-open-dict" title="Sign Dictionary (60+ Signs)">
+          📖
+        </button>
+
+        <!-- Hermes Chat Drawer Toggle -->
+        <button class="btn-icon" id="btn-open-chat" title="Chat with Hermes Agent">
+          💬
+        </button>
+
+        <!-- SOS Emergency Beacon -->
+        <button class="btn-sos" id="btn-sos-trigger">
+          🚨 SOS Emergency
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Center Stage -->
+    <main class="main-center-stage">
+      
+      <!-- Left Floating HUD: Telemetry & Translation -->
+      <aside class="hud-card-left interactive">
+        <div class="hud-section-header">
+          <span class="hud-title">Kinematic Recognition</span>
+          <div class="status-badge">
+            <span class="status-dot"></span>
+            <span id="system-status-text">Scanning Feed...</span>
+          </div>
+        </div>
+
+        <!-- Hero Gesture Display -->
+        <div class="gesture-hero-banner">
+          <h2 class="gesture-name" id="hud-sign-name">Scanning...</h2>
+          <span class="gesture-intent-chip" id="hud-intent-chip">STANDBY</span>
+        </div>
+
+        <!-- Confidence Gauge -->
+        <div class="confidence-container">
+          <div class="confidence-label-row">
+            <span>Model Confidence</span>
+            <span id="hud-conf-val">0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="hud-conf-fill"></div>
+          </div>
+        </div>
+
+        <!-- Translation Output -->
+        <div class="translation-result-box">
+          <div class="trans-label">Grammatical English Reconstruction</div>
+          <p class="trans-english" id="hud-english-text">Perform any sign gesture in front of the camera or click a sign below.</p>
+          
+          <div class="trans-regional-banner">
+            <div class="trans-label" id="hud-regional-label">Hindi Translation</div>
+            <div class="trans-regional" id="hud-regional-text">नमस्ते! आपका हार्दिक स्वागत है।</div>
+          </div>
+        </div>
+
+        <!-- Audio Output & Waveform -->
+        <div class="audio-action-row">
+          <div class="soundwave-bars" id="audio-wavebars">
+            <div class="sound-bar"></div>
+            <div class="sound-bar"></div>
+            <div class="sound-bar"></div>
+            <div class="sound-bar"></div>
+            <div class="sound-bar"></div>
+          </div>
+          <button class="btn-speak" id="btn-manual-speak">
+            🔊 Replay Neural Voice
+          </button>
+        </div>
+
+        <!-- 5-Finger Kinematic Telemetry -->
+        <div class="finger-grid">
+          <div class="finger-chip" id="chip-thumb">Thumb</div>
+          <div class="finger-chip" id="chip-index">Index</div>
+          <div class="finger-chip" id="chip-middle">Middle</div>
+          <div class="finger-chip" id="chip-ring">Ring</div>
+          <div class="finger-chip" id="chip-pinky">Pinky</div>
+        </div>
+      </aside>
+
+      <!-- Right Floating Panel: Webcam PIP & Camera Angles -->
+      <aside class="hud-right-panel interactive">
+        
+        <!-- Webcam Picture-in-Picture -->
+        <div class="webcam-pip-container" id="webcam-container">
+          <video id="webcam-video" autoplay playsinline muted></video>
+          <canvas id="webcam-canvas-overlay"></canvas>
+          <div class="webcam-pip-badge" id="webcam-fps">FPS: --</div>
+          <div class="pip-control-bar">
+            <button class="btn-pip-tiny" id="btn-cam-toggle" title="Toggle Webcam">📷</button>
+          </div>
+        </div>
+
+        <!-- 3D Camera Angles Toolbar -->
+        <div class="camera-toolbar">
+          <button class="btn-cam-view active" data-view="overview">🎥 Overview</button>
+          <button class="btn-cam-view" data-view="focus">🔍 Hand Focus</button>
+          <button class="btn-cam-view" data-view="cinematic">🎬 Cinematic</button>
+          <button class="btn-cam-view" data-view="top">📐 Top Down</button>
+        </div>
+      </aside>
+
+    </main>
+
+    <!-- Bottom Dock: Theatre.js Timeline & Quick Gestures -->
+    <footer class="bottom-dock interactive">
+      
+      <!-- Theatre.js Motion Dock -->
+      <div class="theatre-timeline-bar">
+        <div class="theatre-label">
+          <span>🎭</span> Theatre.js Motion
+        </div>
+        <div class="theatre-controls">
+          <button class="btn-theatre-play" id="btn-theatre-play" title="Play Motion Sequence">▶</button>
+        </div>
+        <input type="range" class="theatre-scrubber" id="theatre-scrubber" min="0" max="4.0" step="0.05" value="0">
+        <span class="theatre-timecode" id="theatre-timecode">00:00.0 / 00:04.0</span>
+      </div>
+
+      <!-- Quick 42 Signs Strip -->
+      <div class="quick-sign-strip" id="quick-sign-strip">
+        <!-- Injected via JavaScript -->
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Personal learning workspace -->
+  <section class="supporting-workspace" id="learning-workspace" role="dialog" aria-modal="true" aria-labelledby="workspace-title" aria-hidden="true">
+    <header class="workspace-header">
+      <div>
+        <p class="workspace-eyebrow">HERMES SIGN STUDIO / PERSONAL LEARNING</p>
+        <h2 id="workspace-title">Learning Lab</h2>
+      </div>
+      <button class="workspace-close" id="btn-close-learning" type="button">Back to 3D Studio</button>
+    </header>
+
+    <nav class="workspace-tabs" role="tablist" aria-label="Learning workspace">
+      <button class="workspace-tab active" id="tab-practice" type="button" role="tab" aria-selected="true" aria-controls="panel-practice" data-tab="practice">Practice</button>
+      <button class="workspace-tab" id="tab-dictionary" type="button" role="tab" aria-selected="false" aria-controls="panel-dictionary" data-tab="dictionary">Dictionary</button>
+      <button class="workspace-tab" id="tab-history" type="button" role="tab" aria-selected="false" aria-controls="panel-history" data-tab="history">History</button>
+      <button class="workspace-tab" id="tab-settings" type="button" role="tab" aria-selected="false" aria-controls="panel-settings" data-tab="settings">Settings</button>
+    </nav>
+
+    <div class="workspace-content">
+      <section class="workspace-panel active" id="panel-practice" role="tabpanel" aria-labelledby="tab-practice" data-panel="practice">
+        <div class="practice-layout">
+          <div class="practice-main">
+            <div class="workspace-section-heading">
+              <div>
+                <p class="workspace-eyebrow">LEARN AT YOUR OWN PACE</p>
+                <h3>Teach Hermes your signs</h3>
+              </div>
+              <label class="compact-field" for="learning-sign-select">
+                Choose a sign
+                <select class="workspace-select" id="learning-sign-select"></select>
+              </label>
+            </div>
+
+            <p class="practice-meaning" id="learning-sign-meaning"></p>
+            <p class="practice-instruction">Show the sign clearly, then capture at least two examples. Train the sign to create a personal practice model.</p>
+            <div class="practice-feedback" id="learning-feedback" role="status" aria-live="polite">Choose a sign and capture examples to begin.</div>
+            <p class="practice-recognition-status" id="learning-recognition-status">Camera is ready when you are.</p>
+
+            <div class="training-card">
+              <h4>Teach Hermes your signs</h4>
+              <p>Capture examples of the selected sign, then train your personal model.</p>
+              <div class="training-actions">
+                <button class="workspace-secondary-button" id="learning-capture-button" type="button">Capture example</button>
+                <button class="workspace-primary-button" id="learning-train-button" type="button">Train my signs</button>
+                <button class="workspace-secondary-button" id="learning-practice-button" type="button">Practice this sign</button>
+                <button class="workspace-secondary-button" id="learning-stop-practice-button" type="button" hidden>Stop practice</button>
+              </div>
+              <p class="training-status" id="learning-training-status" role="status" aria-live="polite">No examples captured yet.</p>
+            </div>
+
+            <div class="practice-stats" aria-label="Learning progress">
+              <div><span class="stat-label">SAVED EXAMPLES</span><strong id="learning-example-count">0</strong></div>
+              <div><span class="stat-label">TRAINED SIGNS</span><strong id="learning-trained-count">0</strong></div>
+              <div><span class="stat-label">PRACTICE RECORDS</span><strong id="learning-history-count">0</strong></div>
+            </div>
+            <p class="workspace-note">Your personal model stores hand landmarks in this browser only. Camera video is not saved or uploaded.</p>
+          </div>
+
+          <div class="practice-camera-wrap">
+            <video id="learning-camera-video" autoplay playsinline muted aria-label="Learning camera preview"></video>
+            <canvas id="learning-camera-overlay" aria-hidden="true"></canvas>
+            <div class="camera-frame-label"><span class="live-indicator"></span><span id="learning-camera-label">CAMERA STANDBY</span></div>
+            <div class="practice-camera-hint" id="learning-camera-hint">
+              Camera preview will appear here.
+              <button class="workspace-primary-button" id="learning-camera-button" type="button">Enable camera</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="workspace-panel" id="panel-dictionary" role="tabpanel" aria-labelledby="tab-dictionary" data-panel="dictionary" hidden>
+        <div class="workspace-section-heading dictionary-heading">
+          <div>
+            <p class="workspace-eyebrow">BROWSE AND PRACTICE</p>
+            <h3>Sign Dictionary</h3>
+          </div>
+          <input class="workspace-search" id="workspace-dictionary-search" type="search" placeholder="Search signs..." aria-label="Search sign dictionary">
+        </div>
+        <div class="dictionary-grid" id="workspace-dictionary-grid"></div>
+      </section>
+
+      <section class="workspace-panel" id="panel-history" role="tabpanel" aria-labelledby="tab-history" data-panel="history" hidden>
+        <div class="workspace-section-heading">
+          <div>
+            <p class="workspace-eyebrow">YOUR RECENT ACTIVITY</p>
+            <h3>Learning History</h3>
+          </div>
+          <div class="history-actions">
+            <button class="workspace-secondary-button" id="learning-export-history" type="button">Export history</button>
+            <button class="workspace-danger-button" id="learning-clear-history" type="button">Clear history</button>
+          </div>
+        </div>
+        <p class="history-feedback" id="learning-history-feedback" role="status" aria-live="polite"></p>
+        <div class="history-list" id="learning-history-list" aria-live="polite"></div>
+      </section>
+
+      <section class="workspace-panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" data-panel="settings" hidden>
+        <div class="workspace-section-heading">
+          <div>
+            <p class="workspace-eyebrow">PERSONALIZE YOUR WORKSPACE</p>
+            <h3>Settings</h3>
+          </div>
+        </div>
+        <div class="settings-grid">
+          <label class="setting-row" for="learning-language-select">
+            Translation language
+            <select class="workspace-select" id="learning-language-select">
+              <option value="Hindi">Hindi (हिन्दी)</option>
+              <option value="Tamil">Tamil (தமிழ்)</option>
+              <option value="Telugu">Telugu (తెలుగు)</option>
+              <option value="Kannada">Kannada (ಕನ್ನಡ)</option>
+              <option value="Bengali">Bengali (বাংলা)</option>
+              <option value="Marathi">Marathi (मराठी)</option>
+              <option value="Gujarati">Gujarati (ગુજરાતી)</option>
+              <option value="Malayalam">Malayalam (മലയാളം)</option>
+            </select>
+          </label>
+          <label class="setting-row setting-range" for="learning-font-scale">
+            Interface text size <span id="learning-font-scale-value">100%</span>
+            <input id="learning-font-scale" type="range" min="0.85" max="1.2" step="0.05" value="1">
+          </label>
+          <label class="setting-row setting-range" for="learning-match-threshold">
+            Practice match tolerance <span id="learning-match-threshold-value">0.22</span>
+            <input id="learning-match-threshold" type="range" min="0.12" max="0.38" step="0.01" value="0.22">
+          </label>
+          <div class="setting-row">
+            <span>Personal training data</span>
+            <button class="workspace-danger-button" id="learning-reset-models" type="button">Delete saved examples and models</button>
+          </div>
+        </div>
+        <p class="settings-disclaimer">Learning examples and practice history remain in this browser’s local storage. Video is processed live and is not recorded or uploaded. Deleting training data cannot be undone.</p>
+        <p class="settings-status" id="learning-settings-status" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+  </section>
+
+  <!-- Sign Dictionary Drawer (Slide-Over) -->
+  <div class="side-drawer interactive" id="drawer-dict">
+    <div class="drawer-header">
+      <h3 class="drawer-title">📖 Sign Dictionary (60+ Signs)</h3>
+      <button class="btn-close-drawer" id="btn-close-dict">✕</button>
+    </div>
+    <div class="drawer-body">
+      <input type="text" class="dict-search-input" id="dict-search-input" placeholder="Search signs e.g. hello, help, water, love...">
+      <div id="dict-items-container">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Hermes Agent AI Chat Drawer (Slide-Over) -->
+  <div class="side-drawer interactive" id="drawer-chat">
+    <div class="drawer-header">
+      <h3 class="drawer-title">💬 Chat with Hermes Agent</h3>
+      <button class="btn-close-drawer" id="btn-close-chat">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div class="chat-stream" id="chat-stream">
+        <div class="chat-bubble assistant">
+          👋 Hello! I am Hermes Agent, your 3D sign language interpreter. Perform gestures in the camera feed, test 3D poses in the dictionary, or ask me any question!
+        </div>
+      </div>
+      <div class="chat-input-bar">
+        <input type="text" class="dict-search-input" id="chat-user-input" placeholder="Ask Hermes Agent anything...">
+        <button class="btn-icon" id="btn-send-chat" style="width:48px;">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Emergency SOS Modal Alert Overlay -->
+  <div class="sos-overlay interactive" id="sos-overlay">
+    <div class="sos-modal">
+      <div style="font-size: 3.5rem; margin-bottom: 12px;">🚨</div>
+      <h2 class="sos-modal-title">EMERGENCY BROADCAST ACTIVATED</h2>
+      <p style="color: #cbd5e1; font-size: 0.95rem; line-height: 1.6; margin-bottom: 24px;">
+        High-priority SOS trigger detected. Immediate location broadcast and audible distress beacon dispatched across all regional channels.
+      </p>
+      <button class="btn-sos" id="btn-dismiss-sos" style="margin: 0 auto; padding: 12px 28px; font-size: 1rem;">
+        ✕ Cancel Emergency Protocol
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Application Entry Module -->
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
